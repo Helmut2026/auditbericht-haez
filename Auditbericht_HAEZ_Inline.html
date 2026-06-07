@@ -1,0 +1,1536 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Auditbericht HAEZ</title>
+<style>
+:root{--b:#1a3f6f;--lb:#d5e8f8;--or:#e67e22;--lor:#fff3d8;--gr:#f5f5f5;--rd:#ccc;}
+*{box-sizing:border-box;margin:0;padding:0;}
+html,body{height:100%;}
+body{font-family:Arial,sans-serif;font-size:15px;color:#222;background:#e0e0e0;display:flex;flex-direction:column;}
+
+/* ─── Toolbar ─── */
+#toolbar{background:var(--b);color:#fff;padding:10px 14px;display:flex;gap:8px;align-items:center;flex-wrap:wrap;position:sticky;top:0;z-index:200;}
+#toolbar h1{font-size:14px;font-weight:bold;flex:1;white-space:nowrap;}
+.tbtn{padding:7px 14px;border:none;border-radius:4px;cursor:pointer;font-size:13px;font-weight:bold;white-space:nowrap;}
+.tbtn-g{background:#27ae60;color:#fff;}
+.tbtn-o{background:#e67e22;color:#fff;}
+.tbtn-w{background:#fff;color:var(--b);}
+.tbtn-r{background:#c0392b;color:#fff;}
+.tbtn-v{background:#8e44ad;color:#fff;}
+.tbtn:disabled{opacity:.4;cursor:not-allowed;}
+
+/* ─── Speicher-Leiste ─── */
+#savebar{background:#223d5e;color:#cde;padding:5px 14px;display:flex;gap:10px;align-items:center;flex-wrap:wrap;font-size:12px;position:sticky;top:45px;z-index:199;}
+#save-pfad{flex:1;font-weight:bold;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:320px;}
+#save-pfad.ungesetzt{color:#f0ad4e;font-style:italic;}
+#save-pfad.lokal{color:#7ec8e3;}
+#save-time{font-size:11px;color:#8ab;}
+#save-dirty{color:#f0ad4e;font-size:11px;display:none;}
+#save-dirty.sichtbar{display:inline;}
+.sbar-btn{padding:4px 10px;border:none;border-radius:3px;cursor:pointer;font-size:12px;font-weight:bold;}
+.sbar-btn-b{background:#2980b9;color:#fff;}
+.sbar-btn-g{background:#27ae60;color:#fff;}
+.sbar-btn-r{background:#c0392b;color:#fff;}
+.sbar-btn-t{background:#16a085;color:#fff;}
+.sbar-btn:disabled{opacity:.4;cursor:not-allowed;}
+
+/* ─── Gesperrter Modus (Bericht abgeschlossen) ─── */
+body.abgeschlossen .prosa{pointer-events:none;opacity:.85;}
+body.abgeschlossen select.il{pointer-events:none;}
+body.abgeschlossen .ha-block textarea{pointer-events:none;background:#f8f8f8;}
+body.abgeschlossen .karte-body input[type=text]{pointer-events:none;background:#f8f8f8;}
+#abschluss-banner{display:none;background:#27ae60;color:#fff;text-align:center;padding:8px;font-weight:bold;font-size:13px;position:sticky;top:90px;z-index:198;}
+body.abgeschlossen #abschluss-banner{display:block;}
+
+/* ─── Wiederherstellungs-Dialog ─── */
+#restore-dialog{display:none;position:fixed;inset:0;background:rgba(0,0,0,.55);z-index:1000;align-items:center;justify-content:center;}
+#restore-dialog.show{display:flex;}
+#restore-box{background:#fff;border-radius:8px;padding:24px 28px;max-width:460px;width:90%;box-shadow:0 8px 32px rgba(0,0,0,.3);}
+#restore-box h2{font-size:16px;color:var(--b);margin-bottom:10px;}
+#restore-box p{font-size:13px;color:#555;line-height:1.6;margin-bottom:16px;}
+#restore-box .btn-row{display:flex;gap:10px;flex-wrap:wrap;}
+#restore-box button{padding:8px 18px;border:none;border-radius:4px;cursor:pointer;font-size:13px;font-weight:bold;}
+
+/* ─── Layout ─── */
+#layout{display:flex;flex:1;overflow:hidden;}
+#nav{width:200px;min-width:200px;background:var(--b);overflow-y:auto;padding:10px 0;}
+#nav a{display:block;padding:5px 12px;color:rgba(255,255,255,.8);text-decoration:none;font-size:12px;border-left:3px solid transparent;line-height:1.4;}
+#nav a:hover,#nav a.akt{background:rgba(255,255,255,.12);color:#fff;border-left-color:#7ec8e3;}
+#nav .ng{font-size:10px;text-transform:uppercase;color:rgba(255,255,255,.4);padding:8px 12px 2px;letter-spacing:.8px;}
+#main{flex:1;overflow-y:auto;padding:16px 20px;}
+
+/* ─── Karten ─── */
+.karte{background:#fff;border:1px solid var(--rd);border-radius:6px;margin-bottom:18px;overflow:hidden;scroll-margin-top:12px;}
+.karte-kopf{background:var(--b);color:#fff;padding:9px 14px;font-weight:bold;font-size:13px;display:flex;justify-content:space-between;align-items:center;cursor:pointer;user-select:none;}
+.karte-kopf::after{content:"▲";font-size:10px;opacity:.7;}
+.karte-kopf.zu::after{content:"▼";}
+.karte-body{padding:16px 18px;}
+.karte-body.v{display:none;}
+
+/* ─── Prosa-Bereich ─── */
+.prosa{font-size:15px;line-height:1.8;color:#222;}
+.prosa p{margin-bottom:12px;}
+.prosa ul{margin:6px 0 12px 24px;}
+.prosa li{margin-bottom:4px;}
+.prosa h4{font-size:13px;font-weight:bold;color:var(--b);margin:14px 0 4px;text-transform:uppercase;letter-spacing:.4px;}
+
+/* ─── Inline-Elemente ─── */
+/* Select: blau */
+select.il{
+  display:inline;border:none;border-bottom:2px solid var(--b);
+  background:var(--lb);color:var(--b);font-weight:bold;
+  font-family:inherit;font-size:inherit;
+  padding:1px 18px 1px 4px;border-radius:3px;
+  cursor:pointer;vertical-align:baseline;
+  -webkit-appearance:none;appearance:none;
+  background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6'%3E%3Cpath d='M0 0l5 6 5-6z' fill='%231a3f6f'/%3E%3C/svg%3E");
+  background-repeat:no-repeat;background-position:right 4px center;
+  background-color:var(--lb);
+}
+select.il:focus{outline:none;box-shadow:0 0 0 2px rgba(26,63,111,.25);}
+
+/* Editierbarer Span: orange */
+span.e{
+  display:inline-block;min-width:60px;
+  border-bottom:2px solid var(--or);
+  background:var(--lor);color:#333;
+  padding:1px 4px;border-radius:3px;
+  cursor:text;vertical-align:baseline;
+  white-space:pre-wrap;word-break:break-word;
+}
+span.e:empty::before{content:attr(data-ph);color:#aaa;font-style:italic;}
+span.e:focus{outline:none;background:#ffe8b0;border-bottom-color:#c0620b;}
+span.e.breit{min-width:180px;}
+span.e.schmal{min-width:30px;max-width:60px;}
+
+/* ─── Hinweis / Abweichung Textfelder ─── */
+.ha-block{margin-top:12px;border-top:1px solid #eee;padding-top:10px;}
+.ha-block label{display:block;font-size:11px;font-weight:bold;text-transform:uppercase;letter-spacing:.4px;color:#666;margin-bottom:4px;}
+.ha-block textarea{width:100%;min-height:60px;padding:7px 9px;border:1px solid var(--rd);border-radius:3px;font-family:inherit;font-size:14px;resize:vertical;background:#fafafa;line-height:1.5;}
+.ha-block textarea:focus{outline:none;border-color:var(--b);background:#fff;}
+
+/* ─── KN-Tabelle ─── */
+.kn-tab{width:100%;border-collapse:collapse;font-size:13px;}
+.kn-tab th{background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);text-align:left;font-size:12px;}
+.kn-tab td{padding:5px 8px;border:1px solid var(--rd);vertical-align:top;}
+.kn-tab td:first-child{font-weight:bold;text-align:center;width:38px;color:var(--b);}
+.kn-tab td textarea{width:100%;min-height:42px;border:none;background:transparent;font-family:inherit;font-size:13px;resize:vertical;}
+.kn-tab td textarea:focus{background:#fffde8;border:1px solid var(--b);}
+.kn-tab tr:nth-child(even) td{background:#fafafa;}
+.kn-grp td{background:var(--b)!important;color:#fff;font-size:11px;text-transform:uppercase;letter-spacing:.5px;}
+
+/* ─── Toast ─── */
+#toast{position:fixed;bottom:70px;left:50%;transform:translateX(-50%);background:#27ae60;color:#fff;padding:8px 20px;border-radius:20px;font-size:13px;font-weight:bold;opacity:0;transition:opacity .3s;pointer-events:none;z-index:999;}
+#toast.show{opacity:1;}
+
+/* ─── Stärken ─── */
+.staerken-item{display:flex;align-items:flex-start;gap:8px;background:var(--gr);border-radius:4px;padding:6px 10px;margin-bottom:5px;}
+.staerken-item span{flex:1;cursor:text;min-width:100px;}
+.staerken-item span:empty::before{content:"Stärke eingeben …";color:#aaa;font-style:italic;}
+.staerken-item span:focus{outline:none;}
+.staerken-item button{background:none;border:none;cursor:pointer;color:#bbb;font-size:15px;padding:0;line-height:1;flex-shrink:0;}
+.staerken-item button:hover{color:#e74c3c;}
+.staerken-add{display:flex;gap:6px;margin-top:6px;flex-wrap:wrap;}
+.staerken-add select,.staerken-add input{flex:1;padding:6px 8px;border:1px solid var(--rd);border-radius:3px;font-family:inherit;font-size:14px;min-width:120px;}
+.staerken-add button{padding:6px 12px;background:var(--b);color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:13px;white-space:nowrap;}
+
+/* ─── Deckblatt ─── */
+.deck-tab{width:100%;border-collapse:collapse;}
+.deck-tab td{padding:5px 8px;border:1px solid var(--rd);vertical-align:middle;}
+.deck-tab td:first-child{font-weight:bold;background:var(--lb);color:var(--b);font-size:12px;width:180px;white-space:nowrap;}
+.deck-tab input[type=text],.deck-tab select.deck{width:100%;border:none;background:transparent;font-family:inherit;font-size:14px;padding:2px 4px;}
+.deck-tab input[type=text]:focus,.deck-tab select.deck:focus{background:var(--lor);outline:none;}
+.team-tab{width:100%;border-collapse:collapse;margin-top:6px;}
+.team-tab th{background:var(--lb);color:var(--b);font-size:11px;padding:5px 8px;border:1px solid var(--rd);}
+.team-tab td{border:1px solid var(--rd);padding:4px 6px;}
+.team-tab td input,.team-tab td select{width:100%;border:none;background:transparent;font-family:inherit;font-size:13px;}
+
+/* ─── Responsive für iPad ─── */
+@media (max-width: 768px){
+  #nav{display:none;}
+  #main{padding:10px 12px;}
+  .prosa{font-size:16px;}
+  select.il,span.e{font-size:16px;}
+  .tbtn{padding:8px 10px;font-size:12px;}
+  #toolbar h1{font-size:12px;}
+}
+
+/* JS-Diagnoseanzeige: grüner Balken wenn JS läuft */
+.js-aktiv #toolbar{border-top:3px solid #27ae60;}
+/* Ohne JS: Hinweis sichtbar */
+#kein-js-hinweis{display:block;background:#c0392b;color:#fff;text-align:center;padding:12px;font-weight:bold;font-size:14px;}
+.js-aktiv #kein-js-hinweis{display:none;}
+
+@media print{
+  #toolbar,#nav,#toast,.staerken-add,.ha-block button{display:none!important;}
+  #layout{display:block;}
+  #main{overflow:visible;}
+  .karte-body.v{display:block!important;}
+  select.il{border:none;background:transparent;-webkit-appearance:none;appearance:none;color:#000;}
+  span.e{border:none;background:transparent;color:#000;}
+}
+</style>
+</head>
+<body>
+
+<div id="kein-js-hinweis">⚠️ Bitte in Firefox oder Chrome öffnen: Dateien-App → Datei antippen und halten → „Teilen" → „In Firefox öffnen" (oder Chrome). Safari unterstützt JavaScript für lokale Dateien nicht.</div>
+
+<div id="toolbar">
+  <h1>Auditbericht – Zentrum für Hämatologische Neoplasien</h1>
+  <button class="tbtn tbtn-w" onclick="alleAuf()">Alle aufklappen</button>
+  <button class="tbtn tbtn-g" onclick="manuellesSpeichern()">💾 Speichern</button>
+  <button class="tbtn tbtn-r" id="btn-abschliessen" onclick="berichtAbschliessen()">✅ Bericht abschließen</button>
+  <button class="tbtn tbtn-v" id="btn-neuer" onclick="neuenBerichtStarten()" style="display:none">🆕 Neuer Bericht</button>
+  <button class="tbtn tbtn-o" onclick="exportieren()">📄 Als .docx exportieren</button>
+  <button class="tbtn tbtn-w" onclick="drucken()">Drucken / PDF</button>
+</div>
+
+<!-- Speicher-Leiste -->
+<div id="savebar">
+  <span id="save-pfad" class="ungesetzt">📂 Kein Speicherort festgelegt</span>
+  <button class="sbar-btn sbar-btn-b" onclick="speicherortFestlegen()" id="btn-speicherort">Speicherort festlegen …</button>
+  <button class="sbar-btn sbar-btn-b" id="btn-zugang" onclick="zugangWiederherstellen()" style="display:none">🔓 Zugang wiederherstellen</button>
+  <button class="sbar-btn sbar-btn-t" onclick="dateiLaden()" id="btn-laden">📂 Datei laden …</button>
+  <input type="file" id="file-input" accept=".haez,.json" style="display:none" onchange="dateiEinlesen(event)">
+  <span id="save-dirty">● Ungespeicherte Änderungen</span>
+  <span id="save-time"></span>
+</div>
+
+<!-- Abschluss-Banner -->
+<div id="abschluss-banner">✅ Dieser Bericht wurde abgeschlossen. Bearbeitung gesperrt. &nbsp;|&nbsp; <button onclick="neuenBerichtStarten()" style="background:none;border:1px solid #fff;color:#fff;padding:3px 10px;border-radius:3px;cursor:pointer;font-weight:bold;font-size:12px;">🆕 Neuen Bericht starten</button></div>
+
+<!-- Wiederherstellungs-Dialog -->
+<div id="restore-dialog">
+  <div id="restore-box">
+    <h2>Zuletzt bearbeiteten Bericht wiederherstellen?</h2>
+    <p id="restore-info">Eine gespeicherte Sitzung wurde gefunden. Möchten Sie von dort weitermachen?</p>
+    <div class="btn-row">
+      <button onclick="restoreJa()" style="background:#27ae60;color:#fff">Ja, wiederherstellen</button>
+      <button onclick="restoreNein()" style="background:#e74c3c;color:#fff">Nein, neu starten</button>
+      <button onclick="restoreDialog(false)" style="background:#bbb;color:#fff">Abbrechen</button>
+    </div>
+  </div>
+</div>
+
+<div id="layout">
+<nav id="nav">
+  <a href="#deck">Deckblatt</a>
+  <a href="#ge">Gesamteindruck</a>
+  <a href="#ul">Unterlagen &amp; Umsetzung</a>
+  <div class="ng">Einzelergebnisse</div>
+  <a href="#s11">1.1 Netzwerkstruktur</a>
+  <a href="#s12">1.2 Interdiszipl. Zusammenarbeit</a>
+  <a href="#s13">1.3 Einweiser &amp; Nachsorge</a>
+  <a href="#s14">1.4 Psychoonkologie</a>
+  <a href="#s15">1.5 Sozialarbeit &amp; Reha</a>
+  <a href="#s16">1.6 Patientenbeteiligung</a>
+  <a href="#s17">1.7 Studienmanagement</a>
+  <a href="#s18">1.8 Pflege</a>
+  <a href="#s19">1.9 Allg. Versorgung</a>
+  <a href="#s2">2 Organ. Diagnostik &amp; Therapie</a>
+  <a href="#s3">3 Radiologie</a>
+  <a href="#s4">4 Nuklearmedizin</a>
+  <a href="#s5">5 Operative Onkologie</a>
+  <a href="#s6">6 Med./Int. Onkologie</a>
+  <a href="#s7">7 Radioonkologie</a>
+  <a href="#s8">8 Pathologie</a>
+  <a href="#s9">9 Palliativversorgung</a>
+  <a href="#s10">10 Tumordokumentation</a>
+  <div class="ng">Kennzahlen</div>
+  <a href="#kn">Kennzahlenbewertung</a>
+</nav>
+
+<main id="main">
+<div id="toast">Gespeichert</div>
+
+<!-- ═══════════════════════════════════════════════
+     DECKBLATT
+════════════════════════════════════════════════ -->
+<div class="karte" id="deck">
+<div class="karte-kopf" onclick="tog(this)">Deckblatt / Kopfdaten</div>
+<div class="karte-body">
+<table class="deck-tab">
+  <tr><td>Standort 1 – Klinikname</td><td><input type="text" id="d_s1" class="mem" data-key="standort1" placeholder="Klinikname …"></td></tr>
+  <tr><td>Reg. Nr. Standort 1</td><td><input type="text" id="d_r1"></td></tr>
+  <tr><td>Standort 2 (falls vorhanden)</td><td><input type="text" id="d_s2" class="mem" data-key="standort2" placeholder="Leer lassen falls nicht vorhanden"></td></tr>
+  <tr><td>Reg. Nr. Standort 2</td><td><input type="text" id="d_r2"></td></tr>
+  <tr><td>Leitung des Zentrums</td><td><input type="text" id="d_zl" class="mem" data-key="zentrumsleiter" placeholder="Titel, Vorname, Name …"></td></tr>
+  <tr><td>Zentrumskoordination</td><td><input type="text" id="d_zk" class="mem" data-key="zentrumskoordinator" placeholder="Titel, Vorname, Name …"></td></tr>
+  <tr><td>Audit Start</td><td><input type="text" id="d_as" placeholder="TT.MM.JJJJ"></td></tr>
+  <tr><td>Audit Ende</td><td><input type="text" id="d_ae" placeholder="TT.MM.JJJJ"></td></tr>
+  <tr><td>Art des Audits</td><td>
+    <select class="deck" id="d_art">
+      <option>Überwachungsaudit</option>
+      <option>Wiederholaudit</option>
+      <option>Erstzertifizierung</option>
+    </select>
+  </td></tr>
+  <tr><td>Kombiniert mit OZ</td><td>
+    <select class="deck" id="d_oz">
+      <option>Ja (siehe auch Auditbericht Onkologisches Zentrum)</option>
+      <option>Nein</option>
+    </select>
+  </td></tr>
+</table>
+<br>
+<b style="font-size:12px;color:var(--b);text-transform:uppercase;">Auditteam</b>
+<table class="team-tab" id="teamtab">
+  <thead><tr><th>Name</th><th>Leit. FE</th><th>Co-FE</th><th>AL ISO</th><th>Co-A ISO</th><th>OnkoZert</th><th></th></tr></thead>
+  <tbody id="team-body"></tbody>
+</table>
+<button onclick="addTeam()" style="margin-top:7px;padding:5px 12px;background:var(--b);color:#fff;border:none;border-radius:3px;cursor:pointer;font-size:12px;">+ Person hinzufügen</button>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     GESAMTEINDRUCK
+════════════════════════════════════════════════ -->
+<div class="karte" id="ge">
+<div class="karte-kopf" onclick="tog(this)">Gesamteindruck</div>
+<div class="karte-body">
+<div class="prosa" id="ge-prosa">
+
+<p>Das
+<select class="il" id="ge_01"><option>1.</option><option>2.</option><option>3.</option><option>4.</option><option>5.</option></select>
+<select class="il" id="ge_02"><option>Überwachungsaudit</option><option>Wiederholaudit</option><option>Zertifizierungsaudit (Erstzertifizierung)</option></select>
+des Zentrums für Hämatologische Neoplasien am <span class="e mem breit" contenteditable data-key="standort1" data-ph="Klinikname"></span>
+fand im Rahmen des
+<select class="il" id="ge_03"><option>Überwachungsaudits</option><option>Wiederholaudits</option></select>
+des Onkologischen Zentrums statt. Im Rahmen dieses kombinierten Audits erfolgten gleichzeitig die Audits
+<span class="e breit" contenteditable id="ge_weitere" data-ph="weitere Organzentren nennen"></span>.</p>
+
+<p><span class="e mem breit" contenteditable data-key="zentrumsleiter" data-ph="Herr/Frau Dr. Name (Zentrumsleiter)"></span>
+stellte am
+<select class="il" id="ge_04"><option>ersten</option><option>zweiten</option></select>
+Audittag in einer
+<select class="il" id="ge_05"><option>kurzen</option><option>klar strukturierten</option></select>
+Präsentation zunächst die Organisation und die Entwicklung des Zentrums dar. Daran anschließend erfolgten die Auditierung und die Begehung der jeweiligen Bereiche.</p>
+
+<p>Das Audit war
+<select class="il" id="ge_06"><option>sehr gut organisiert</option><option>exzellent vorbereitet</option><option>gut vorbereitet</option></select>.
+<select class="il" id="ge_06b"><option>Der Zentrumskoordinator</option><option>Die Zentrumskoordinatorin</option><option>Der Zentrumsleiter</option><option>Die Zentrumsleiterin</option></select>
+und alle übrigen am Audit beteiligten Personen waren
+<select class="il" id="ge_07"><option>exzellent</option><option>sehr gut</option><option>gut</option></select>
+vorbereitet und beantworteten sämtliche Fragen
+<select class="il" id="ge_08"><option>offen, kompetent und umfassend</option><option>sehr offen und informativ</option><option>offen und informativ</option></select>.
+Der Zentrumsgedanke wird
+<select class="il" id="ge_09"><option>weiterhin</option><option>erkennbar</option><option>sichtbar</option></select>
+gelebt, sodass das Audit in einem
+<select class="il" id="ge_10"><option>sehr offenen und angenehmen</option><option>offenen und angenehmen</option></select>
+Umfeld stattfand und einen
+<select class="il" id="ge_11"><option>überzeugenden</option><option>sehr guten</option><option>guten</option></select>
+Eindruck von den Stärken des Zentrums vermittelte. Alle zur Einsicht angeforderten Dokumente und Nachweise waren
+<select class="il" id="ge_12"><option>vollständig verfügbar und konnten ohne Verzögerung vorgelegt werden</option><option>nahezu vollständig verfügbar und konnten gezeigt werden</option><option>rasch verfügbar und konnten gezeigt werden</option></select>.</p>
+
+<p>Im Erhebungsjahr wurden
+<span class="e schmal" contenteditable id="ge_fz" data-ph="nnn"></span>
+Zentrumsfälle und
+<span class="e schmal" contenteditable id="ge_pf" data-ph="nnn"></span>
+Primärfälle behandelt.
+<select class="il" id="ge_13"><option>Insbesondere in den Bereichen der allogenen Stammzelltransplantation und der CAR-T-Zelltherapie haben sich die Fallzahlen positiv entwickelt.</option><option>Die Fallzahlen sind gegenüber dem Vorjahr stabil.</option><option>Die Fallzahlen sind gegenüber dem Vorjahr leicht gestiegen.</option><option>Die Fallzahl bleibt knapp oberhalb des geforderten Mindestwertes von 75 Zentrumsfällen.</option><option></option></select></p>
+
+<h4>Stärken des Zentrums</h4>
+<p>Es gibt zahlreiche Stärken des Zentrums. Hervorzuheben sind insbesondere:</p>
+<ul id="staerken-liste"></ul>
+<div class="staerken-add">
+  <select id="st-vorgabe" onchange="stAusVorgabe()">
+    <option value="">▾ Standardphrase wählen …</option>
+    <option>das hohe Engagement der ärztlichen und nicht-ärztlichen Mitarbeiter</option>
+    <option>die sehr freundliche Atmosphäre unter den Mitarbeitern</option>
+    <option>die nachhaltige Bearbeitung der im Voraudit festgestellten Abweichungen</option>
+    <option>die personell und inhaltlich sehr gut aufgestellte onkologische Fachpflege</option>
+    <option>die Implementierung der Funktion einer Chemotherapieschwester</option>
+    <option>die hohe Qualität der medizinischen Versorgung</option>
+    <option>der hohe Anteil an Studienpatienten</option>
+    <option>die unterschiedlichen komplementären Angebote (z.B. Patientenyoga, Aromatherapie)</option>
+    <option>die wöchentliche Besprechung der Supportivdienste</option>
+    <option>die ausgesprochen einladenden Ambulanzräume</option>
+  </select>
+  <input type="text" id="st-eingabe" placeholder="Eigene Stärke eingeben …">
+  <button onclick="stHinzufuegen()">+ Hinzufügen</button>
+</div>
+
+<h4 style="margin-top:16px;">Abweichungen</h4>
+<p><select class="il" id="ge_abw_01"><option>Es wurden keine Abweichungen festgestellt.</option><option>Im Zertifizierungsaudit wurden folgende Abweichungen festgestellt:</option></select>
+<span class="e breit" contenteditable id="ge_abw_text" data-ph="(Abweichungen hier beschreiben, sonst leer lassen)"></span></p>
+
+<p>Es wurden
+<select class="il" id="ge_hw_01"><option>einige</option><option>wenige</option><option>keine</option></select>
+Schwachstellen bzw. Verbesserungspotentiale festgestellt, die in diesem Bericht unter „Hinweise" beschrieben sind. Die
+<select class="il" id="ge_hw_02"><option>Abweichungen und Hinweise</option><option>Hinweise</option></select>
+in diesem Bericht sind innerhalb der nächsten Wochen auszuwerten. Auf Basis dieser Auswertung sind konkrete Aktionen festzulegen und einzuleiten (Aktionsplan).</p>
+
+<p>Als besonders relevant werden folgende Hinweise betrachtet:
+<span class="e breit" contenteditable id="ge_hw_text" data-ph="besonders relevante Hinweise aufführen"></span></p>
+
+<h4>Abschlussempfehlung</h4>
+<p>
+<select class="il" id="ge_emp_01"><option>Der Gesamteindruck in dem Zertifizierungsaudit ist sehr gut.</option><option>Der Gesamteindruck in dem Zertifizierungsaudit ist hervorragend.</option><option>Anhand des Gesamteindrucks in dem Zertifizierungsaudit</option></select>
+Eine Empfehlung zur
+<select class="il" id="ge_emp_02"><option>Aufrechterhaltung des Zertifikats</option><option>Erstzertifizierung</option></select>
+kann
+<select class="il" id="ge_emp_03"><option>ohne Einschränkungen</option><option>unter der Voraussetzung, dass die in den Abweichungsprotokollen beschriebenen Abweichungen fristgerecht und vollständig behoben werden,</option></select>
+ausgesprochen werden.</p>
+
+</div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     UNTERLAGEN & UMSETZUNG
+════════════════════════════════════════════════ -->
+<div class="karte" id="ul">
+<div class="karte-kopf" onclick="tog(this)">Unterlagen, Vollständigkeit &amp; Umsetzung vorausgehender Bewertungen</div>
+<div class="karte-body">
+<table style="width:100%;border-collapse:collapse;font-size:13px;">
+  <tr><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">Unterlage</th><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">i.O.</th><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">n.i.O.</th><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">Kommentar</th></tr>
+  <tr><td style="border:1px solid var(--rd);padding:5px 8px;">Behandlungsnetzwerk / Kooperationspartner (OncoMap)</td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="om_io" checked></td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="om_nio"></td><td style="border:1px solid var(--rd);"><input type="text" style="width:100%;border:none;font-family:inherit;font-size:13px;" id="om_k" placeholder="Kommentar …"></td></tr>
+  <tr><td style="border:1px solid var(--rd);padding:5px 8px;">Erhebungsbogen</td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="eb_io" checked></td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="eb_nio"></td><td style="border:1px solid var(--rd);"><input type="text" style="width:100%;border:none;font-family:inherit;font-size:13px;" id="eb_k" placeholder="Kommentar …"></td></tr>
+  <tr><td style="border:1px solid var(--rd);padding:5px 8px;">Datenblatt</td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="db_io" checked></td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="db_nio"></td><td style="border:1px solid var(--rd);"><input type="text" style="width:100%;border:none;font-family:inherit;font-size:13px;" id="db_k" placeholder="Kommentar …"></td></tr>
+</table>
+<br>
+<table style="width:100%;border-collapse:collapse;font-size:13px;">
+  <tr><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">Umsetzung vorausgehende Bewertungen</th><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">Relevant</th><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">i.O.</th><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">n.i.O.</th><th style="background:var(--lb);color:var(--b);padding:6px 8px;border:1px solid var(--rd);">Kommentar</th></tr>
+  <tr><td style="border:1px solid var(--rd);padding:5px 8px;">Auditbericht (Vorjahr) / Bewertung Erhebungsbogen (bei Erstzertifizierung)</td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="vj_r" checked></td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="vj_io" checked></td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="vj_nio"></td><td style="border:1px solid var(--rd);"><input type="text" style="width:100%;border:none;font-family:inherit;font-size:13px;" id="vj_k" placeholder="Kommentar …"></td></tr>
+  <tr><td style="border:1px solid var(--rd);padding:5px 8px;">Auflagen Ausschussprotokoll (sofern vorhanden)</td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="ap_r"></td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="ap_io"></td><td style="text-align:center;border:1px solid var(--rd);"><input type="checkbox" id="ap_nio"></td><td style="border:1px solid var(--rd);"><input type="text" style="width:100%;border:none;font-family:inherit;font-size:13px;" id="ap_k" placeholder="Kommentar …"></td></tr>
+</table>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     KAPITEL 1.1
+════════════════════════════════════════════════ -->
+<div class="karte" id="s11">
+<div class="karte-kopf" onclick="tog(this)">1.1 Struktur des Netzwerks</div>
+<div class="karte-body"><div class="prosa">
+
+<p>Die wesentlichen Netzwerkstrukturen sind gegenüber dem Vorjahr
+<select class="il" id="s11_01"><option>unverändert</option><option>in wesentlichen Teilen unverändert</option><option>wie nachfolgend beschrieben verändert</option></select>.
+Das Zentrum für Hämatologische Neoplasien ist Bestandteil des <span class="e mem breit" contenteditable data-key="oz_name" data-ph="OZ-Name / Träger"></span>,
+das wiederum
+<select class="il" id="s11_02"><option>Kooperationspartner des</option><option>Bestandteil des</option></select>
+<span class="e mem breit" contenteditable data-key="traeger" data-ph="Trägername / Klinikverbund"></span>
+ist. Zentrumsleiter ist
+<select class="il" id="s11_03"><option>weiterhin</option><option>seit dem</option></select>
+<span class="e schmal" contenteditable id="s11_seit_l" data-ph="Datum"></span>
+<span class="e mem breit" contenteditable data-key="zentrumsleiter" data-ph="Herr/Frau Dr. Name"></span>,
+Zentrumskoordinator
+<select class="il" id="s11_04"><option>ist weiterhin</option><option>ist seit dem</option><option>in ist weiterhin</option><option>in ist seit dem</option></select>
+<span class="e schmal" contenteditable id="s11_seit_k" data-ph="Datum"></span>
+<span class="e mem breit" contenteditable data-key="zentrumskoordinator" data-ph="Herr/Frau Dr. Name"></span>.
+Die Aufgaben der Zentrumskoordination sind in einer SOP geregelt, die
+<select class="il" id="s11_05"><option>im vorherigen Audit eingesehen wurde</option><option>neu erstellt und im Audit eingesehen wurde</option><option>als bekannt vorausgesetzt wird</option></select>.</p>
+
+<p><select class="il" id="s11_06"><option>Ebenso wie im gesamten Onkologischen Zentrum sind auch im Zentrum für Hämatologische Neoplasien angesichts der steigenden Zahl behandelter Patienten die personellen und räumlichen Kapazitäten für eine weitere Fallzahlerhöhung als kritisch zu bewerten. Beispielhaft sei</option><option>Die Kapazitätslage des Zentrums ist insgesamt als</option><option></option></select>
+<span class="e breit" contenteditable id="s11_kapazitaet" data-ph="Kapazitätssituation beschreiben, z.B.: die beengte Parkplatzsituation"></span>
+<select class="il" id="s11_07"><option>genannt, die insbesondere für ambulante Patientinnen und Patienten die Erreichbarkeit der Einrichtung erschwert.</option><option>zu bewerten.</option><option></option></select></p>
+
+<p>Als
+<select class="il" id="s11_08"><option>Maximalversorger stehen nahezu alle</option><option>Krankenhaus der Schwerpunktversorgung stehen nahezu alle</option><option>Krankenhaus der Regelversorgung stehen die wesentlichen</option></select>
+geforderten Kooperationspartner
+<select class="il" id="s11_09"><option>innerhalb des</option><option>im Netzwerk des</option><option>im weiteren Umfeld des</option></select>
+<span class="e mem breit" contenteditable data-key="traeger" data-ph="Trägername"></span>
+zur Verfügung. Darüber hinaus besteht eine enge Kooperation mit
+<span class="e breit" contenteditable id="s11_kooppartner" data-ph="Kooperationspartner nennen"></span>.</p>
+
+<p>Das Zentrum ist auf der Homepage des
+<span class="e mem breit" contenteditable data-key="standort1" data-ph="Klinikname"></span>
+dargestellt.
+<select class="il" id="s11_10"><option>Das neue Dokumentenlenkungssystem</option><option>Das Dokumentenlenkungssystem</option></select>
+„<span class="e" contenteditable id="s11_dls_neu" data-ph="DLS-Name"></span>"
+<select class="il" id="s11_11"><option>hat das bisherige System</option><option>wird weiterhin eingesetzt. Das bisherige System</option></select>
+„<span class="e" contenteditable id="s11_dls_alt" data-ph="alter DLS-Name"></span>"
+<select class="il" id="s11_12"><option>abgelöst</option><option>ergänzt</option><option>wird parallel weiter genutzt</option></select>.
+Fortbildungsveranstaltungen für Ärztinnen und Ärzte sowie für Patientinnen und Patienten werden sowohl auf
+<span class="e mem" contenteditable data-key="traeger_ebene" data-ph="Träger/OZ"></span>-Ebene als auch durch das Zentrum für Hämatologische Neoplasien in
+<select class="il" id="s11_13"><option>vorbildlicher Weise</option><option>angemessenem Umfang</option></select>
+angeboten.</p>
+
+</div>
+<div class="ha-block">
+  <label>Hinweis(e)</label>
+  <textarea id="s11h" placeholder="Keine.">Keine.</textarea>
+</div>
+<div class="ha-block">
+  <label>Abweichung(en)</label>
+  <textarea id="s11a" placeholder="Keine.">Keine.</textarea>
+</div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     KAPITEL 1.2
+════════════════════════════════════════════════ -->
+<div class="karte" id="s12">
+<div class="karte-kopf" onclick="tog(this)">1.2 Interdisziplinäre Zusammenarbeit</div>
+<div class="karte-body"><div class="prosa">
+
+<p>Siehe auch Auditbericht des Onkologischen Zentrums.</p>
+
+<p>Im Jahr
+<span class="e schmal" contenteditable id="s12_jahr" data-ph="JJJJ"></span>
+wurden im Zentrum für Hämatologische Neoplasien
+<span class="e schmal" contenteditable id="s12_fz" data-ph="nnn"></span>
+Zentrumsfälle behandelt, darunter
+<span class="e schmal" contenteditable id="s12_pf" data-ph="nnn"></span>
+Primärfälle.
+<select class="il" id="s12_01"><option>Die geforderte Mindestfallzahl wird damit erfüllt.</option><option>Die geforderte Mindestfallzahl von 75 Zentrumsfällen wird damit knapp erreicht.</option><option>Die geforderte Mindestfallzahl von 75 Zentrumsfällen wird damit deutlich überschritten.</option><option></option></select></p>
+
+<p>Aus der vorgelegten Fallaufstellung wurden stichprobenartig
+<span class="e schmal" contenteditable id="s12_stpr" data-ph="5"></span>
+Fälle ausgewählt und detailliert überprüft.
+<select class="il" id="s12_02"><option>Die Dokumentation war vollständig und gut nachvollziehbar.</option><option>Die Dokumentation konnte gut nachvollzogen werden und war vollständig.</option><option>Die Akten waren durchweg gut geführt.</option></select>
+Alle in der Fallliste aufgeführten Fälle können als Zentrumsfälle gezählt werden.</p>
+
+<p>Das
+<select class="il" id="s12_03"><option>wöchentlich</option><option>zweiwöchentlich</option><option>wöchentlich stattfindende</option></select>
+<select class="il" id="s12_04"><option>montags</option><option>dienstags</option><option>mittwochs</option><option>donnerstags</option><option>freitags</option></select>
+ab
+<span class="e schmal" contenteditable id="s12_uhrzeit" data-ph="HH:MM"></span>
+Uhr stattfindende Tumorboard
+<select class="il" id="s12_05"><option>„Lymphome und Leukämien"</option><option>„Hämatologie"</option><option>der Hämatologie</option></select>
+dient der Vorstellung sämtlicher Patienten mit hämatologischen Neoplasien, mit Ausnahme von Notfällen. Die Konferenz wird
+<select class="il" id="s12_06"><option>als Hybridveranstaltung</option><option>als Videokonferenz</option><option>als Präsenzveranstaltung</option></select>
+durchgeführt. Die stichprobenartige Einsicht in
+<span class="e schmal" contenteditable id="s12_stpr2" data-ph="5"></span>
+Patientenakten bestätigte die Anwesenheit aller Pflichtteilnehmenden auf Facharztebene.
+<select class="il" id="s12_07"><option>Der ECOG-Status ist durchgehend dokumentiert.</option><option></option></select>
+Die Dokumentation erfolgt
+<select class="il" id="s12_08"><option>„on the fly"</option><option>im Anschluss an die Konferenz</option></select>
+durch
+<span class="e breit" contenteditable id="s12_doku_person" data-ph="Funktion/Name des Dokumentierenden"></span>
+im
+<span class="e" contenteditable id="s12_kis" data-ph="KIS-Name"></span>.</p>
+
+<p>
+<select class="il" id="s12_09"><option>Eine formale Fallbesprechung Hämatologie/Onkologie wurde zwischenzeitlich etabliert</option><option>Eine hämatologische Fallbesprechung findet</option><option>Patienten mit hämatologischen Neoplasien/Leukämien, die nicht in der Tumorkonferenz vorgestellt werden, werden in der werktäglichen Frühbesprechung diskutiert</option></select>
+und wird
+<select class="il" id="s12_10"><option>im KIS</option><option>im Programm</option><option>separat</option></select>
+<span class="e" contenteditable id="s12_fb_doku" data-ph="Programm/Formular"></span>
+dokumentiert.</p>
+
+<p>Im Rahmen der Adhärenzprüfung wurden
+<span class="e schmal" contenteditable id="s12_adh" data-ph="2"></span>
+Tumorkonferenzprotokolle pro Zentrum überprüft.
+<select class="il" id="s12_11"><option>Dabei ergaben sich keine Abweichungen von den Tumorkonferenzempfehlungen.</option><option>Dabei ergaben sich einzelne, plausibel begründete Abweichungen von den Tumorkonferenzempfehlungen.</option></select></p>
+
+<p>
+<select class="il" id="s12_12"><option>Im Jahr</option><option>Seit</option></select>
+<span class="e schmal" contenteditable id="s12_qz_seit" data-ph="JJJJ"></span>
+fanden
+<span class="e schmal" contenteditable id="s12_qz_anz" data-ph="4"></span>
+Qualitätszirkel auf
+<span class="e mem" contenteditable data-key="traeger_ebene" data-ph="OZ/Träger"></span>-Ebene statt, in denen auch für das Zentrum für Hämatologische Neoplasien relevante Fragestellungen behandelt wurden. Zudem wurden
+<span class="e schmal" contenteditable id="s12_mm_anz" data-ph="3"></span>
+M&amp;M-Konferenzen durchgeführt.</p>
+
+<p>Das Zentrum arbeitet leitlinienorientiert; leitlinienverantwortlich ist
+<span class="e mem breit" contenteditable data-key="leitlinienverantwortl" data-ph="Herr/Frau Dr. Name"></span>.</p>
+
+</div>
+<div class="ha-block">
+  <label>Hinweis(e)</label>
+  <textarea id="s12h" placeholder="Keine.">Keine.</textarea>
+</div>
+<div class="ha-block">
+  <label>Abweichung(en)</label>
+  <textarea id="s12a" placeholder="Keine.">Keine.</textarea>
+</div>
+</div>
+</div>
+
+<!-- ─── 1.3–1.9: Kurzkapitel ─── -->
+<div id="kurz-kapitel"></div>
+
+<!-- ═══════════════════════════════════════════════
+     KAPITEL 2
+════════════════════════════════════════════════ -->
+<div class="karte" id="s2">
+<div class="karte-kopf" onclick="tog(this)">2 Organspezifische Diagnostik und Therapie</div>
+<div class="karte-body"><div class="prosa">
+
+<p>Die
+<select class="il" id="s2_01"><option>Sprechstunden</option><option>hämatologischen Sprechstunden</option></select>
+finden in
+<span class="e breit" contenteditable id="s2_raeume" data-ph="Räumlichkeiten"></span>
+statt;
+<select class="il" id="s2_02"><option>hier erfolgen auch sämtliche ambulanten zytoreduktiven Therapien</option><option>die ambulante Behandlung erfolgt gesondert in der onkologischen Ambulanz</option></select>.
+Die Sprechstunden werden durch
+<span class="e schmal" contenteditable id="s2_fa_anz" data-ph="3"></span>
+Fachärzte durchgeführt.
+Die Dokumentation erfolgt in
+<span class="e mem" contenteditable data-key="kis" data-ph="KIS-Name"></span>;
+die stichprobenartige Einsicht in
+<span class="e schmal" contenteditable id="s2_stpr" data-ph="eine Patientenakte"></span>
+ergab keine Auffälligkeiten.
+Die Ermittlung der Wartezeiten ist erfolgt; die durchschnittliche Wartezeit innerhalb der Sprechstunde betrug
+<span class="e schmal" contenteditable id="s2_wz" data-ph="xx"></span>
+Minuten.
+<select class="il" id="s2_02b"><option>Die Wartezeit auf einen Termin betrug durchschnittlich</option><option></option></select>
+<span class="e schmal" contenteditable id="s2_wz2" data-ph="xx"></span>
+<select class="il" id="s2_02c"><option>Tage.</option><option></option></select></p>
+
+<p>Die zytomorphologische Befundung der
+<select class="il" id="s2_03"><option>Knochenmarkausstriche</option><option>Blut- und Knochenmarkausstriche</option></select>
+erfolgt durch die Fachärzte für Hämatologie und Onkologie vor Ort. Die Ergebnisse stehen
+<select class="il" id="s2_04"><option>taggleich</option><option>in der Regel innerhalb von 24 Stunden</option></select>
+zur Verfügung.</p>
+
+<p>Die Teilnahme an Ringversuchen (Instand) ist
+<select class="il" id="s2_05"><option>sowohl für die Blutbild- als auch für die Knochenmarkdiagnostik</option><option>für die Blutbilddiagnostik</option></select>
+etabliert; die aktuellen Zertifikate
+<select class="il" id="s2_06"><option>vom</option><option>wurden eingesehen.</option></select>
+<span class="e" contenteditable id="s2_rv_datum" data-ph="Datum der Zertifikate"></span>
+<select class="il" id="s2_06b"><option>wurden eingesehen.</option><option></option></select>
+<select class="il" id="s2_07"><option>Für die Knochenmarkzytologie erfolgte bislang keine Teilnahme an Ringversuchen; diese ist für das nächste Erhebungsjahr geplant.</option><option></option></select></p>
+
+<p>Weitergehende Untersuchungen des hämatologischen Speziallabors wie Zytogenetik, Molekulargenetik und Durchflusszytometrie erfolgen im
+<span class="e breit" contenteditable id="s2_speziallabor" data-ph="Speziallabor / Einrichtung"></span>.
+<select class="il" id="s2_08"><option>Das Labor ist fortlaufend bei der DAkkS akkreditiert; die aktuelle Akkreditierungsurkunde datiert vom</option><option>Ein Kooperationsvertrag liegt vor.</option><option></option></select>
+<span class="e" contenteditable id="s2_akkr_datum" data-ph="Datum"></span>.</p>
+
+<p>Eine SOP zum Fertilitätserhalt
+<select class="il" id="s2_09"><option>liegt vor und wurde eingesehen; sie enthält die geforderte namentliche Nennung der Verantwortlichen</option><option>wurde zwischenzeitlich bearbeitet; hier fehlt allerdings weiterhin die namentliche Nennung der Verantwortlichen</option><option>ist in Erarbeitung</option></select>.</p>
+
+</div>
+<div class="ha-block">
+  <label>Hinweis(e)</label>
+  <textarea id="s2h" placeholder="Keine.">Keine.</textarea>
+</div>
+<div class="ha-block">
+  <label>Abweichung(en)</label>
+  <textarea id="s2a" placeholder="Keine.">Keine.</textarea>
+</div>
+</div>
+</div>
+
+<!-- ─── 3–5: OZ-Verweis ─── -->
+<div id="oz-kapitel"></div>
+
+<!-- ═══════════════════════════════════════════════
+     KAPITEL 6
+════════════════════════════════════════════════ -->
+<div class="karte" id="s6">
+<div class="karte-kopf" onclick="tog(this)">6 Medikamentöse / Internistische Onkologie</div>
+<div class="karte-body"><div class="prosa">
+
+<p>Am Zentrum sind insgesamt
+<span class="e schmal" contenteditable id="s6_fa_anz" data-ph="5"></span>
+Fachärzte für Hämatologie und internistische Onkologie tätig, davon
+<span class="e schmal" contenteditable id="s6_fa_vk_voll" data-ph="4"></span>
+in Voll- und
+<span class="e schmal" contenteditable id="s6_fa_vk_teil" data-ph="1"></span>
+in Teilzeit, sowie
+<span class="e schmal" contenteditable id="s6_ass" data-ph="3"></span>
+Assistenzärzte in
+<select class="il" id="s6_01"><option>verschiedenen Weiterbildungsjahren</option><option>fortgeschrittener Weiterbildung</option></select>.
+Der fachärztliche Hintergrunddienst sowie der Visitendienst am Wochenende und an Feiertagen sind
+<select class="il" id="s6_02"><option>durchgängig geregelt</option><option>geregelt und im Dienstplan ausgewiesen</option></select>.
+Die Klinik verfügt über
+<span class="e schmal" contenteditable id="s6_betten" data-ph="xx"></span>
+stationäre Betten<select class="il" id="s6_03"><option>, darunter</option><option>.</option></select>
+<span class="e breit" contenteditable id="s6_betten_detail" data-ph="davon xx Intensiv-, xx IMC-, xx KMT-Betten"></span>.</p>
+
+<p>Im Jahr
+<span class="e schmal" contenteditable id="s6_jahr" data-ph="JJJJ"></span>
+wurden am Zentrum
+<span class="e schmal" contenteditable id="s6_therapien" data-ph="nnn"></span>
+medikamentöse Tumortherapien durchgeführt, davon
+<span class="e schmal" contenteditable id="s6_stat" data-ph="nnn"></span>
+stationär.
+<span class="e schmal" contenteditable id="s6_allo" data-ph="nnn"></span>
+Patienten erhielten eine allogene,
+<span class="e schmal" contenteditable id="s6_auto" data-ph="nnn"></span>
+eine autologe Stammzelltransplantation und
+<span class="e schmal" contenteditable id="s6_cart" data-ph="nnn"></span>
+Patienten eine CAR-T-Zelltherapie.
+<select class="il" id="s6_04"><option>Die JACIE-Akkreditierung wird derzeit vorbereitet.</option><option>Das Zentrum verfügt über eine JACIE-Akkreditierung.</option><option></option></select></p>
+
+<p>
+<span class="e schmal" contenteditable id="s6_fp_anz" data-ph="xx"></span>
+Pflegekräfte verfügen über die Weiterbildung Onkologische Fachpflege. Die Einarbeitung neuer Mitarbeiter in der Pflege erfolgt anhand eines
+<select class="il" id="s6_05"><option>eingesehenen Einarbeitungskonzepts</option><option>vorliegenden Einarbeitungskonzepts</option></select>.</p>
+
+<p>Die im Gebäude des
+<span class="e mem breit" contenteditable data-key="standort1" data-ph="Klinikname"></span>
+lokalisierte
+<select class="il" id="s6_06"><option>onkologische Tagesklinik</option><option>ambulante Therapieeinheit</option><option>onkologische Ambulanz</option></select>
+wurde begangen.
+In der
+<select class="il" id="s6_07"><option>Tagesklinik</option><option>Ambulanz</option><option>Therapieeinheit</option></select>
+erfolgen die zytoreduktiven Therapien für ambulante Patienten der Hämatologie/Onkologie.
+<select class="il" id="s6_08"><option>Weiterhin stehen</option><option>Es stehen</option></select>
+<span class="e schmal" contenteditable id="s6_tk_platze" data-ph="xx"></span>
+Behandlungsplätze in
+<span class="e schmal" contenteditable id="s6_tk_raeume" data-ph="x"></span>
+Räumen für die ambulante Therapie zur Verfügung.
+Die Bereichsleitung,
+<span class="e breit" contenteditable id="s6_bereichsl" data-ph="Herr/Frau Name"></span>,
+und
+<select class="il" id="s6_09"><option>ihre</option><option>seine</option></select>
+Stellvertretung verfügen über die Fachpflegeweiterbildung Onkologie.</p>
+
+<p>Chemotherapien werden von den
+<select class="il" id="s6_10"><option>Assistenzärzten</option><option>zuständigen Ärzten</option></select>
+elektronisch über das Programm
+<span class="e mem" contenteditable data-key="chemo_programm" data-ph="Chemocompile / Cato / Zenzy"></span>
+bestellt. Nach Vidierung und Freigabe der Bestellung durch einen Oberarzt erfolgen Zubereitung und Lieferung durch die
+<select class="il" id="s6_11"><option>klinikeigene</option><option>hauseigene</option><option>externe</option></select>
+Apotheke.</p>
+
+<p>Vor Beginn der Chemotherapie werden die Patienten
+<select class="il" id="s6_12"><option>ärztlich gesehen; eventuelle Nebenwirkungen nach dem letzten Zyklus werden abgefragt und dokumentiert. Die Abfrage erfolgt</option><option>von der Pflege empfangen; Nebenwirkungen nach dem letzten Zyklus werden durch strukturierte Abfrage erfasst und dokumentiert. Diese Abfrage erfolgt</option></select>
+<select class="il" id="s6_13"><option>in nicht-strukturierter Form</option><option>anhand eines standardisierten Schemas</option><option>strukturiert</option></select>.</p>
+
+<p>Peripher-venöse Zugänge werden durch
+<select class="il" id="s6_14"><option>Ärzte</option><option>das Pflegepersonal</option></select>
+gelegt; das Anstechen von Portsystemen sowie die Applikation
+<select class="il" id="s6_15"><option>nicht-vesikanter</option><option>der</option></select>
+Chemotherapien erfolgt durch die Pflege.
+Entsprechende Delegationsvereinbarungen liegen vor und wurden
+<select class="il" id="s6_16"><option>im Vorjahr stichprobenartig eingesehen</option><option>stichprobenartig eingesehen</option></select>.
+Die Applikation von Vesikantien ist
+<select class="il" id="s6_17"><option>ärztliche Aufgabe</option><option>ebenfalls der Pflege übertragen</option></select>.</p>
+
+<p>Es erfolgte eine stichprobenartige Einsicht in
+<span class="e schmal" contenteditable id="s6_stpr" data-ph="ein"></span>
+Chemotherapieprotokoll
+<select class="il" id="s6_18"><option>e.</option><option>e (</option></select>
+<span class="e breit" contenteditable id="s6_protokolle" data-ph="Protokollnamen"></span>
+<select class="il" id="s6_19"><option>).</option><option></option></select>
+<select class="il" id="s6_20"><option>Sämtliche Vorgaben bezüglich Anordnung, Bestellung und Durchführung der Chemotherapie sind nachvollziehbar;</option><option>Die Anordnung, Bestellung, Lieferung und Durchführung der Chemotherapie ist lückenlos nachvollziehbar;</option></select>
+die Supportivtherapie ist auf dem Therapiebogen dokumentiert und erfolgt leitliniengerecht.</p>
+
+<p>Paravasate-Sets und Spill-Kits sind vorhanden und werden
+<select class="il" id="s6_21"><option>regelmäßig durch die Apotheke ausgetauscht</option><option>in vorgegebenen Zeiträumen ausgetauscht</option><option>bedarfsweise ausgetauscht</option></select>;
+die Behältnisse sind gegen unkontrollierte Entnahme gesichert.
+Notfalltrainings
+<select class="il" id="s6_22"><option>und Paravasateschulungen für die Mitarbeiter finden jährlich statt und werden dokumentiert</option><option>finden jährlich statt und werden dokumentiert</option></select>.</p>
+
+</div>
+<div class="ha-block">
+  <label>Hinweis(e)</label>
+  <textarea id="s6h" placeholder="Keine.">Keine.</textarea>
+</div>
+<div class="ha-block">
+  <label>Abweichung(en)</label>
+  <textarea id="s6a" placeholder="Keine.">Keine.</textarea>
+</div>
+</div>
+</div>
+
+<!-- ─── 7–9: OZ-Verweis ─── -->
+<div id="oz-kapitel-2"></div>
+
+<!-- ═══════════════════════════════════════════════
+     KAPITEL 10
+════════════════════════════════════════════════ -->
+<div class="karte" id="s10">
+<div class="karte-kopf" onclick="tog(this)">10 Tumordokumentation</div>
+<div class="karte-body"><div class="prosa">
+
+<p>Siehe auch Auditbericht des Onkologischen Zentrums.</p>
+
+<p>Als Dokumentationsbeauftragte
+<select class="il" id="s10_01"><option>r</option><option></option></select>
+fungiert
+<span class="e breit" contenteditable id="s10_dokubeauftr" data-ph="Herr/Frau Dr. Name"></span>.
+Die Dokumentation erfolgt in
+<span class="e mem" contenteditable data-key="doku_software" data-ph="ODS-Easy-Net / iMed-One / …"></span>.
+Aus diesem Programm erfolgt auch die Meldung an das Landeskrebsregister.</p>
+
+<p>Die Nachsorgedaten werden durch
+<span class="e breit" contenteditable id="s10_nachsorge_wer" data-ph="die Dokumentationsassistentinnen / Funktion"></span>
+erhoben.
+<select class="il" id="s10_02"><option>Zu großen Teilen finden die Nachsorgeuntersuchungen der hämatologischen Patienten in Einrichtungen des Zentrums statt; von dort erfolgt die Meldung an die Tumordokumentation.</option><option>Die Nachsorgedaten werden überwiegend durch externe Einweiser übermittelt.</option></select></p>
+
+<p>Für das gesamte Onkologische Zentrum stehen
+<span class="e schmal" contenteditable id="s10_vk" data-ph="2,1"></span>
+VK verteilt auf
+<span class="e schmal" contenteditable id="s10_ma" data-ph="3"></span>
+Mitarbeiterinnen zur Verfügung, die zudem für
+<select class="il" id="s10_03"><option>die Studien und die Protokollierung der Tumorkonferenzen</option><option>die Protokollierung der Tumorkonferenzen</option><option>weitere Aufgaben</option></select>
+zuständig sind.
+<select class="il" id="s10_04"><option>Angesichts steigender Fallzahlen erscheint die personelle Ausstattung knapp bemessen.</option><option>Die personelle Ausstattung ist angemessen.</option></select></p>
+
+</div>
+<div class="ha-block">
+  <label>Hinweis(e)</label>
+  <textarea id="s10h" placeholder="Keine.">Keine.</textarea>
+</div>
+<div class="ha-block">
+  <label>Abweichung(en)</label>
+  <textarea id="s10a" placeholder="Keine.">Keine.</textarea>
+</div>
+</div>
+</div>
+
+<!-- ═══════════════════════════════════════════════
+     KENNZAHLENBEWERTUNG
+════════════════════════════════════════════════ -->
+<div class="karte" id="kn">
+<div class="karte-kopf" onclick="tog(this)">Kennzahlenbewertung</div>
+<div class="karte-body">
+<p style="font-size:11px;color:#888;margin-bottom:10px;font-style:italic;">Im Auditcheck als kritisch erachtete Kennzahlen sowie Kennzahlen mit pos./neg. Auffälligkeiten sind zu kommentieren. Kennzahlen ohne Auffälligkeiten können unkommentiert bleiben.</p>
+<table class="kn-tab" id="kn-table"></table>
+</div>
+</div>
+
+</main>
+</div><!-- /layout -->
+
+<script>
+// Sofort ausführen: Zeigt ob JS überhaupt läuft
+document.documentElement.classList.add('js-aktiv');
+
+// ═══════════════════════════════════════════════════
+// KONSTANTEN & ZUSTAND
+// ═══════════════════════════════════════════════════
+const SK = 'haez3_'; // localStorage-Prefix
+const SUPPORTS_FSA = typeof window.showSaveFilePicker === 'function'; // File System Access API
+
+// Sicherer localStorage-Zugriff (schlägt fehl in Privat-Modus / file://)
+function lsGet(key) { try { return localStorage.getItem(key); } catch(e) { return null; } }
+function lsSet(key, val) { try { localStorage.setItem(key, val); return true; } catch(e) { return false; } }
+function lsRemove(key) { try { localStorage.removeItem(key); } catch(e) {} }
+let fileHandle = null;           // aktueller FileSystemFileHandle
+let berichtStatus = 'offen';     // 'offen' | 'abgeschlossen'
+let hatUngespeicherteAenderungen = false;
+let autoSaveInterval = null;
+
+// ═══════════════════════════════════════════════════
+// INDEXEDDB – FileHandle persistent speichern
+// (Handle überdauert Browser-Neustart)
+// ═══════════════════════════════════════════════════
+const IDB = { name:'haez_fdb', store:'handles', version:1 };
+
+async function idbOpen() {
+  return new Promise((res,rej) => {
+    const r = indexedDB.open(IDB.name, IDB.version);
+    r.onupgradeneeded = e => e.target.result.createObjectStore(IDB.store);
+    r.onsuccess = e => res(e.target.result);
+    r.onerror = rej;
+  });
+}
+async function idbPut(key, val) {
+  const db = await idbOpen();
+  return new Promise((res,rej) => {
+    const tx = db.transaction(IDB.store,'readwrite');
+    tx.objectStore(IDB.store).put(val, key);
+    tx.oncomplete = res; tx.onerror = rej;
+  });
+}
+async function idbGet(key) {
+  const db = await idbOpen();
+  return new Promise((res,rej) => {
+    const tx = db.transaction(IDB.store,'readonly');
+    const r = tx.objectStore(IDB.store).get(key);
+    r.onsuccess = e => res(e.target.result);
+    r.onerror = rej;
+  });
+}
+async function idbDel(key) {
+  const db = await idbOpen();
+  return new Promise((res,rej) => {
+    const tx = db.transaction(IDB.store,'readwrite');
+    tx.objectStore(IDB.store).delete(key);
+    tx.oncomplete = res; tx.onerror = rej;
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// SPEICHERORT FESTLEGEN (File System Access API)
+// Auf iPad/iOS: Hinweis + Download-Backup
+// ═══════════════════════════════════════════════════
+async function speicherortFestlegen() {
+  if (!SUPPORTS_FSA) {
+    alert(
+      '📱 Dieses Gerät speichert automatisch im Browser-Speicher.\n\n' +
+      '• Alle Eingaben werden laufend gesichert.\n' +
+      '• Tippen Sie auf "💾 Speichern" um eine Backup-Datei (.haez) zu erzeugen.\n' +
+      '• Mit "📂 Datei laden …" können Sie eine Backup-Datei wieder einlesen.'
+    );
+    return;
+  }
+  const klinik = (document.getElementById('d_s1') || {}).value || 'HAEZ';
+  const datum  = new Date().toISOString().slice(0,10);
+  try {
+    const handle = await window.showSaveFilePicker({
+      suggestedName: `Auditbericht_HAEZ_${klinik.replace(/[^\w]/g,'_')}_${datum}.haez`,
+      types: [{ description: 'HAEZ-Auditbericht', accept: { 'application/json': ['.haez'] } }],
+      startIn: 'documents'
+    });
+    fileHandle = handle;
+    await idbPut('handle', handle);
+    lsSet(SK+'pfadname', handle.name);
+    updateSaveBar(handle.name, 'ok');
+    await schreibeInDatei();
+  } catch(e) {
+    if (e.name !== 'AbortError') console.error('Speicherort:', e);
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// IN DATEI SCHREIBEN
+// ═══════════════════════════════════════════════════
+async function schreibeInDatei() {
+  if (!fileHandle) return false;
+  try {
+    const perm = await fileHandle.queryPermission({ mode: 'readwrite' });
+    if (perm !== 'granted') {
+      const req = await fileHandle.requestPermission({ mode: 'readwrite' });
+      if (req !== 'granted') {
+        updateSaveBar(fileHandle.name, 'zugang');
+        return false;
+      }
+    }
+    const data = sammleAlles();
+    data._meta = {
+      gespeichert: new Date().toISOString(),
+      status: berichtStatus,
+      dateiname: fileHandle.name,
+      version: '3'
+    };
+    const writable = await fileHandle.createWritable();
+    await writable.write(JSON.stringify(data, null, 2));
+    await writable.close();
+    const zeit = new Date().toLocaleTimeString('de-DE');
+    document.getElementById('save-time').textContent = `Gespeichert: ${zeit}`;
+    hatUngespeicherteAenderungen = false;
+    updateDirtyIndicator();
+    return true;
+  } catch(e) {
+    console.error('Schreibfehler:', e);
+    return false;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// ZUGRIFFSWIEDERHERSTELLUNG (nach Browser-Neustart)
+// ═══════════════════════════════════════════════════
+async function zugangWiederherstellen() {
+  if (!fileHandle) return;
+  try {
+    const perm = await fileHandle.requestPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      updateSaveBar(fileHandle.name, 'ok');
+      document.getElementById('btn-zugang').style.display = 'none';
+      // Datei lesen und Formular befüllen
+      const file = await fileHandle.getFile();
+      const text = await file.text();
+      const data = JSON.parse(text);
+      berichtStatus = data._meta?.status || 'offen';
+      ladeVonDaten(data);
+      updateBerichtStatus();
+      toast('✓ Bericht wiederhergestellt');
+    }
+  } catch(e) { console.error('Zugangsfehler:', e); }
+}
+
+// ═══════════════════════════════════════════════════
+// SAVEBAR UI
+// ═══════════════════════════════════════════════════
+function updateSaveBar(name, status) {
+  const el = document.getElementById('save-pfad');
+  const btnZ = document.getElementById('btn-zugang');
+  const btnSO = document.getElementById('btn-speicherort');
+  if (status === 'ok') {
+    el.textContent = '📂 ' + name;
+    el.className = '';
+    btnZ.style.display = 'none';
+    btnSO.textContent = 'Speicherort ändern';
+  } else if (status === 'zugang') {
+    el.textContent = '🔒 ' + name + ' (Zugriff erforderlich)';
+    el.className = 'ungesetzt';
+    btnZ.style.display = 'inline-block';
+  } else if (status === 'lokal') {
+    el.textContent = '📱 Browser-Speicher (automatisch)';
+    el.className = 'lokal';
+    btnZ.style.display = 'none';
+    btnSO.style.display = 'none';
+  } else {
+    el.textContent = '📂 Kein Speicherort festgelegt';
+    el.className = 'ungesetzt';
+    btnZ.style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// DATEI LADEN (iPad / alle Browser ohne FSA)
+// ═══════════════════════════════════════════════════
+function dateiLaden() {
+  document.getElementById('file-input').value = '';
+  document.getElementById('file-input').click();
+}
+
+function dateiEinlesen(event) {
+  const file = event.target.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = function(e) {
+    try {
+      const data = JSON.parse(e.target.result);
+      const zeitStr = data._meta?.gespeichert
+        ? new Date(data._meta.gespeichert).toLocaleString('de-DE')
+        : 'unbekannt';
+      const ok = confirm(
+        `Datei laden: "${file.name}"\nGespeichert: ${zeitStr}\n\nAktuellen Stand überschreiben?`
+      );
+      if (!ok) return;
+      ladeVonDaten(data);
+      lsSet(SK+'form', JSON.stringify(data));
+      if (!SUPPORTS_FSA) updateSaveBar('', 'lokal');
+      toast('✓ Datei geladen: ' + file.name);
+    } catch(err) {
+      alert('Fehler beim Laden der Datei. Ist es eine gültige .haez-Datei?\n\n' + err.message);
+    }
+  };
+  reader.readAsText(file);
+}
+
+function updateDirtyIndicator() {
+  const el = document.getElementById('save-dirty');
+  if (hatUngespeicherteAenderungen) el.classList.add('sichtbar');
+  else el.classList.remove('sichtbar');
+}
+
+// ═══════════════════════════════════════════════════
+// MANUELLES SPEICHERN
+// ═══════════════════════════════════════════════════
+async function manuellesSpeichern() {
+  if (fileHandle) {
+    const ok = await schreibeInDatei();
+    if (ok) { toast('✓ Gespeichert in ' + fileHandle.name); return; }
+  }
+  // Kein Handle (auch iPad): localStorage + Download
+  const d = sammleAlles();
+  d._meta = { gespeichert: new Date().toISOString(), status: berichtStatus };
+  lsSet(SK+'form', JSON.stringify(d));
+  // Gedächtnis-Felder extra sichern
+  document.querySelectorAll('[contenteditable][data-key]').forEach(el => {
+    if (el.textContent.trim()) lsSet(SK+'k_'+el.dataset.key, el.textContent);
+  });
+  // Backup-Download (auf iOS öffnet sich die Datei im Browser → Teilen → In Dateien ablegen)
+  const blob = new Blob([JSON.stringify(d,null,2)], {type:'application/json'});
+  const klinik = (document.getElementById('d_s1')||{}).value || 'HAEZ';
+  const dateiname = `Auditbericht_${klinik.replace(/[^\w]/g,'_')}_${new Date().toISOString().slice(0,16).replace(':','-')}.haez`;
+  const url = URL.createObjectURL(blob);
+  const a = document.createElement('a');
+  a.href = url;
+  a.download = dateiname;
+  a.target = '_blank';
+  document.body.appendChild(a);
+  a.click();
+  setTimeout(() => { document.body.removeChild(a); URL.revokeObjectURL(url); }, 1000);
+  const zeit = new Date().toLocaleTimeString('de-DE');
+  document.getElementById('save-time').textContent = `Backup: ${zeit}`;
+  hatUngespeicherteAenderungen = false;
+  updateDirtyIndicator();
+  toast('✓ Im Browser gespeichert + Backup erzeugt');
+}
+
+// ═══════════════════════════════════════════════════
+// BERICHT ABSCHLIESSEN
+// ═══════════════════════════════════════════════════
+async function berichtAbschliessen() {
+  const ok = confirm(
+    'Bericht abschließen?\n\n' +
+    '• Der aktuelle Stand wird endgültig gespeichert\n' +
+    '• Das Formular wird gesperrt\n' +
+    '• Ein neuer Bericht kann danach gestartet werden\n\n' +
+    'Fortfahren?'
+  );
+  if (!ok) return;
+
+  berichtStatus = 'abgeschlossen';
+  // Zuerst speichern
+  const gespeichert = await schreibeInDatei();
+  if (!gespeichert) {
+    // Fallback: localStorage
+    const d = sammleAlles();
+    d._meta = { gespeichert: new Date().toISOString(), status: 'abgeschlossen' };
+    lsSet(SK+'form', JSON.stringify(d));
+    // Auch Download
+    const blob = new Blob([JSON.stringify(d,null,2)], {type:'application/json'});
+    const a = document.createElement('a');
+    a.href = URL.createObjectURL(blob);
+    const klinik = (document.getElementById('d_s1')||{}).value || 'HAEZ';
+    a.download = `Auditbericht_${klinik.replace(/[^\w]/g,'_')}_FINAL_${new Date().toISOString().slice(0,10)}.haez`;
+    a.click();
+  }
+  lsSet(SK+'status', 'abgeschlossen');
+  updateBerichtStatus();
+  toast('✅ Bericht abgeschlossen und gespeichert');
+}
+
+// ═══════════════════════════════════════════════════
+// NEUEN BERICHT STARTEN
+// (nur wenn Status = abgeschlossen)
+// ═══════════════════════════════════════════════════
+async function neuenBerichtStarten() {
+  if (berichtStatus !== 'abgeschlossen') {
+    alert('Bitte schließen Sie zuerst den aktuellen Bericht ab.');
+    return;
+  }
+  const hinweis = SUPPORTS_FSA
+    ? '• Sie werden nach einem neuen Speicherort gefragt'
+    : '• Daten werden im Browser-Speicher gesichert';
+  const ok = confirm(
+    'Neuen Bericht starten?\n\n' +
+    '• Alle aktuellen Eingaben werden gelöscht\n' +
+    '• Gespeicherte Namens-/Ortsfelder (Klinikname etc.) bleiben erhalten\n' +
+    `${hinweis}\n\n` +
+    'Fortfahren?'
+  );
+  if (!ok) return;
+
+  if (SUPPORTS_FSA) await idbDel('handle');
+  fileHandle = null;
+  lsRemove(SK+'form');
+  lsSet(SK+'status', 'offen');
+  berichtStatus = 'offen';
+  location.reload();
+}
+
+// ═══════════════════════════════════════════════════
+// BERICHT-STATUS UI
+// ═══════════════════════════════════════════════════
+function updateBerichtStatus() {
+  const abg = berichtStatus === 'abgeschlossen';
+  if (abg) {
+    document.body.classList.add('abgeschlossen');
+    document.getElementById('btn-abschliessen').style.display = 'none';
+    document.getElementById('btn-neuer').style.display = 'inline-block';
+  } else {
+    document.body.classList.remove('abgeschlossen');
+    document.getElementById('btn-abschliessen').style.display = 'inline-block';
+    document.getElementById('btn-neuer').style.display = 'none';
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// WIEDERHERSTELLEN-DIALOG (beim Start)
+// ═══════════════════════════════════════════════════
+let _pendingRestoreData = null;
+
+function restoreDialog(zeigen) {
+  document.getElementById('restore-dialog').classList.toggle('show', zeigen);
+}
+function restoreJa() {
+  restoreDialog(false);
+  if (_pendingRestoreData) ladeVonDaten(_pendingRestoreData);
+}
+function restoreNein() {
+  restoreDialog(false);
+  lsRemove(SK+'form');
+  _pendingRestoreData = null;
+  if (!SUPPORTS_FSA) updateSaveBar('', 'lokal');
+}
+
+// ═══════════════════════════════════════════════════
+// BEIM START: Handle aus IndexedDB laden
+// Auf iPad (kein FSA): localStorage prüfen
+// ═══════════════════════════════════════════════════
+async function initDateiHandle() {
+  if (!SUPPORTS_FSA) {
+    // iPad / iOS: Daten aus localStorage laden – KEIN blockierender Dialog
+    updateSaveBar('', 'lokal');
+    const raw = lsGet(SK+'form');
+    if (raw) {
+      try {
+        const data = JSON.parse(raw);
+        berichtStatus = data._meta?.status || 'offen';
+        ladeVonDaten(data);
+        const zeitStr = data._meta?.gespeichert
+          ? new Date(data._meta.gespeichert).toLocaleString('de-DE')
+          : '';
+        const zeitInfo = zeitStr ? ` (${zeitStr})` : '';
+        document.getElementById('save-time').textContent = `Wiederhergestellt${zeitInfo}`;
+        setTimeout(() => toast('✓ Letzter Stand wiederhergestellt', 3500), 600);
+        return true; // Daten wurden bereits geladen
+      } catch(e) { /* ungültige Daten – ignorieren */ }
+    }
+    return false;
+  }
+  try {
+    const handle = await idbGet('handle');
+    if (!handle) return;
+    fileHandle = handle;
+    const perm = await handle.queryPermission({ mode: 'readwrite' });
+    if (perm === 'granted') {
+      updateSaveBar(handle.name, 'ok');
+      const file = await handle.getFile();
+      const text = await file.text();
+      const data = JSON.parse(text);
+      berichtStatus = data._meta?.status || 'offen';
+      const gespeichert = data._meta?.gespeichert;
+      const gespeichertZeit = gespeichert ? new Date(gespeichert) : null;
+      const zeitStr = gespeichertZeit ? gespeichertZeit.toLocaleString('de-DE') : 'unbekannt';
+      document.getElementById('restore-info').textContent =
+        `Datei: ${handle.name}\nZuletzt gespeichert: ${zeitStr}\n\nMöchten Sie von dort weitermachen?`;
+      _pendingRestoreData = data;
+      restoreDialog(true);
+    } else if (perm === 'prompt') {
+      updateSaveBar(handle.name, 'zugang');
+    }
+  } catch(e) {
+    console.log('Handle-Init:', e.message);
+  }
+}
+
+const KN = [
+  [1,"Patientenfälle"],[2,"Anzahl komplexe Diagnostiken bei myeloischen und lymphatischen Neubildungen"],
+  [3,"Autologe Stammzelltransplantationen"],[4,"Allogene Stammzelltransplantationen"],
+  ["5a","Vorstellung Tumorkonferenz (Primärfälle)"],["5b","Vorstellung Tumorkonferenz (weitere)"],
+  [6,"Fallbesprechung Hämatologie und Onkologie"],
+  [7,"Transplantationskonferenz (bei allogener Transplantation am eigenen Standort in 6 enthalten)"],
+  [8,"Psychoonkologisches Distress-Screening"],[9,"Beratung Sozialdienst"],[10,"Anteil Studienpatienten"],
+  [11,"Anzahl hochgradig komplexer und intensiver Blockchemotherapien bei Pat. mit Hämatologischer Neoplasie"],
+  [12,"Bestimmung TP53-Deletions- und Mutationsstatus vor erster systemischer CLL-Therapie"],
+  [13,"Hepatitis- und HIV-Serologie vor Beginn der Therapie"],
+  [14,"Zahnärztliche Untersuchung vor Bisphosphonaten/Denosumab bei Pat. mit Hämatologischer Neoplasie"],
+  ['OPT','OPTIONALE KENNZAHLEN',true],
+  [15,"R-CHOP bei Erstdiagnose ≤ 80 Jahre und kurativer Therapieintention"],
+  [16,"Bestrahlung bei PET-positivem Restbefall nach Erstlinien-Immunchemotherapie"],
+];
+
+// Kurzkapitel (1.3–1.9) und OZ-Verweis-Kapitel (3–5, 7–9)
+const KURZ = [
+  ['s13','1.3','Kooperation Einweiser und Nachsorge'],
+  ['s14','1.4','Psychoonkologie'],
+  ['s15','1.5','Sozialarbeit und Rehabilitation'],
+  ['s16','1.6','Beteiligung Patientinnen und Patienten'],
+  ['s17','1.7','Studienmanagement'],
+  ['s18','1.8','Pflege'],
+  ['s19','1.9','Allgemeine Versorgungsbereiche'],
+];
+const OZ1 = [
+  ['s3','3','Radiologie'],
+  ['s4','4','Nuklearmedizin'],
+  ['s5','5','Operative Onkologie'],
+];
+const OZ2 = [
+  ['s7','7','Radioonkologie'],
+  ['s8','8','Pathologie'],
+  ['s9','9','Palliativversorgung und Hospizarbeit'],
+];
+
+// ═══════════════════════════════════════════════════
+// INIT
+// ═══════════════════════════════════════════════════
+document.addEventListener('DOMContentLoaded', async () => {
+  try {
+    renderKurzkapitel();
+    renderOZKapitel();
+    renderKN();
+    addTeam();
+
+    berichtStatus = lsGet(SK+'status') || 'offen';
+
+    initDateiHandle().then(bereitsGeladen => {
+      try {
+        if (!bereitsGeladen && !document.getElementById('restore-dialog').classList.contains('show')) {
+          ladeAlles();
+        }
+        updateBerichtStatus();
+      } catch(err) { console.error('Init-Laden:', err); }
+    }).catch(err => console.error('initDateiHandle:', err));
+
+    setupAutoSave();
+    navHighlight();
+  } catch(err) {
+    console.error('DOMContentLoaded-Fehler:', err);
+  }
+});
+
+// Aus übergebenen Daten ins Formular laden
+function ladeVonDaten(data) {
+  if (!data) return;
+  berichtStatus = data._meta?.status || 'offen';
+  lsSet(SK+'form', JSON.stringify(data));
+  ladeAlles(); // Stellt das Formular wieder her
+  updateBerichtStatus();
+  if (data._meta?.gespeichert) {
+    const zeit = new Date(data._meta.gespeichert).toLocaleTimeString('de-DE');
+    document.getElementById('save-time').textContent = `Wiederhergestellt: ${zeit}`;
+  }
+}
+
+// ═══════════════════════════════════════════════════
+// KURZKAPITEL GENERIEREN
+// ═══════════════════════════════════════════════════
+function renderKurzkapitel() {
+  const container = document.getElementById('kurz-kapitel');
+  KURZ.forEach(([id,nr,titel]) => {
+    container.innerHTML += kurzKarte(id, nr, titel);
+  });
+}
+function renderOZKapitel() {
+  const c1 = document.getElementById('oz-kapitel');
+  OZ1.forEach(([id,nr,titel]) => { c1.innerHTML += kurzKarte(id, nr, titel); });
+  const c2 = document.getElementById('oz-kapitel-2');
+  OZ2.forEach(([id,nr,titel]) => { c2.innerHTML += kurzKarte(id, nr, titel); });
+}
+function kurzKarte(id, nr, titel) {
+  return `<div class="karte" id="${id}">
+  <div class="karte-kopf" onclick="tog(this)">${nr} ${titel}</div>
+  <div class="karte-body v"><div class="prosa">
+    <p>Siehe Auditbericht des Onkologischen Zentrums.</p>
+  </div>
+  <div class="ha-block"><label>Feststellung(en) – Ergänzungen</label>
+    <textarea id="${id}f" placeholder="Ergänzungen zum OZ-Bericht …"></textarea></div>
+  <div class="ha-block"><label>Hinweis(e)</label>
+    <textarea id="${id}h" placeholder="Keine.">Keine.</textarea></div>
+  <div class="ha-block"><label>Abweichung(en)</label>
+    <textarea id="${id}a" placeholder="Keine.">Keine.</textarea></div>
+  </div></div>`;
+}
+
+// ═══════════════════════════════════════════════════
+// KENNZAHLEN GENERIEREN
+// ═══════════════════════════════════════════════════
+function renderKN() {
+  const tab = document.getElementById('kn-table');
+  tab.innerHTML = `<tr><th>KN</th><th>Kennzahldefinition</th><th>Feststellung(en) / Hinweis(e)</th><th>Abweichung</th></tr>`;
+  KN.forEach(([nr, def, grp]) => {
+    if (grp) {
+      tab.innerHTML += `<tr class="kn-grp"><td colspan="4">${def}</td></tr>`;
+    } else {
+      tab.innerHTML += `<tr>
+        <td>${nr}</td>
+        <td style="font-size:12px">${def}</td>
+        <td><textarea id="kn${nr}f" placeholder="Keine."></textarea></td>
+        <td><textarea id="kn${nr}a" placeholder="Keine."></textarea></td>
+      </tr>`;
+    }
+  });
+}
+
+// ═══════════════════════════════════════════════════
+// AUDITTEAM
+// ═══════════════════════════════════════════════════
+function addTeam() {
+  const tb = document.getElementById('team-body');
+  const n = tb.children.length;
+  const tr = document.createElement('tr');
+  tr.innerHTML = `
+    <td><input type="text" placeholder="Titel, Vorname, Name …" style="width:100%;border:none;font-family:inherit;font-size:13px;padding:2px 4px;"></td>
+    <td style="text-align:center"><input type="checkbox"></td>
+    <td style="text-align:center"><input type="checkbox"></td>
+    <td style="text-align:center"><input type="checkbox"></td>
+    <td style="text-align:center"><input type="checkbox"></td>
+    <td style="text-align:center"><input type="checkbox"></td>
+    <td><button onclick="this.closest('tr').remove()" style="border:none;background:none;cursor:pointer;color:#ccc;font-size:15px;">✕</button></td>`;
+  tb.appendChild(tr);
+}
+
+// ═══════════════════════════════════════════════════
+// STÄRKEN
+// ═══════════════════════════════════════════════════
+function stAusVorgabe() {
+  const sel = document.getElementById('st-vorgabe');
+  if (sel.value) { document.getElementById('st-eingabe').value = sel.value; sel.value=''; }
+}
+function stHinzufuegen() {
+  const inp = document.getElementById('st-eingabe');
+  const txt = inp.value.trim();
+  if (!txt) return;
+  const ul = document.getElementById('staerken-liste');
+  const li = document.createElement('li');
+  li.innerHTML = `<div class="staerken-item">
+    <span contenteditable style="flex:1">${txt}</span>
+    <button onclick="this.closest('li').remove();autoSave()">✕</button>
+  </div>`;
+  ul.appendChild(li);
+  inp.value = '';
+  autoSave();
+}
+
+// ═══════════════════════════════════════════════════
+// SPEICHERN / LADEN
+// ═══════════════════════════════════════════════════
+function ladeAlles() {
+  const raw = lsGet(SK + 'form');
+  const data = raw ? JSON.parse(raw) : {};
+
+  // Selects
+  document.querySelectorAll('select.il[id], select.deck[id]').forEach(sel => {
+    if (data[sel.id] !== undefined) sel.value = data[sel.id];
+  });
+  // Input (Deckblatt etc.)
+  document.querySelectorAll('input[type=text][id]').forEach(inp => {
+    if (data[inp.id] !== undefined) inp.value = data[inp.id];
+  });
+  // Checkboxen
+  document.querySelectorAll('input[type=checkbox][id]').forEach(cb => {
+    if (data[cb.id] !== undefined) cb.checked = data[cb.id];
+  });
+  // Textareas
+  document.querySelectorAll('textarea[id]').forEach(ta => {
+    if (data[ta.id] !== undefined) ta.value = data[ta.id];
+  });
+  // Contenteditable mit id
+  document.querySelectorAll('[contenteditable][id]').forEach(el => {
+    if (data[el.id] !== undefined) el.textContent = data[el.id];
+  });
+  // Contenteditable mit data-key (übergreifend gespeichert)
+  document.querySelectorAll('[contenteditable][data-key]').forEach(el => {
+    const saved = lsGet(SK + 'k_' + el.dataset.key);
+    if (saved) el.textContent = saved;
+  });
+  // Stärken
+  if (data._staerken && Array.isArray(data._staerken)) {
+    data._staerken.forEach(txt => {
+      const ul = document.getElementById('staerken-liste');
+      const li = document.createElement('li');
+      li.innerHTML = `<div class="staerken-item">
+        <span contenteditable style="flex:1">${txt}</span>
+        <button onclick="this.closest('li').remove();autoSave()">✕</button>
+      </div>`;
+      ul.appendChild(li);
+    });
+  }
+  // Team
+  if (data._team && data._team.length) {
+    const tb = document.getElementById('team-body');
+    tb.innerHTML = '';
+    data._team.forEach(row => {
+      addTeam();
+      const tr = tb.lastElementChild;
+      tr.querySelector('input[type=text]').value = row.name || '';
+      tr.querySelectorAll('input[type=checkbox]').forEach((cb,i) => cb.checked = !!(row.cbs && row.cbs[i]));
+    });
+  }
+}
+
+function sammleAlles() {
+  const d = {};
+  document.querySelectorAll('select.il[id], select.deck[id]').forEach(sel => { d[sel.id] = sel.value; });
+  document.querySelectorAll('input[type=text][id]').forEach(inp => { d[inp.id] = inp.value; });
+  document.querySelectorAll('input[type=checkbox][id]').forEach(cb => { d[cb.id] = cb.checked; });
+  document.querySelectorAll('textarea[id]').forEach(ta => { d[ta.id] = ta.value; });
+  document.querySelectorAll('[contenteditable][id]').forEach(el => { d[el.id] = el.textContent; });
+  d._staerken = Array.from(document.querySelectorAll('#staerken-liste li span')).map(s => s.textContent);
+  d._team = Array.from(document.querySelectorAll('#team-body tr')).map(tr => {
+    const inp = tr.querySelector('input[type=text]');
+    const cbs = tr.querySelectorAll('input[type=checkbox]');
+    return { name: inp ? inp.value : '', cbs: Array.from(cbs).map(c => c.checked) };
+  });
+  return d;
+}
+
+// ─── Automatisches Speichern ─────────────────────
+let saveTimer = null;
+function autoSave() {
+  if (berichtStatus === 'abgeschlossen') return; // Gesperrt
+  hatUngespeicherteAenderungen = true;
+  updateDirtyIndicator();
+  clearTimeout(saveTimer);
+  saveTimer = setTimeout(async () => {
+    // Immer in localStorage (Fallback)
+    const d = sammleAlles();
+    lsSet(SK+'form', JSON.stringify(d));
+    // Gedächtnis-Felder (data-key) extra speichern
+    document.querySelectorAll('[contenteditable][data-key]').forEach(el => {
+      if (el.textContent.trim())
+        lsSet(SK+'k_'+el.dataset.key, el.textContent);
+    });
+    // In Datei schreiben falls Handle vorhanden
+    if (fileHandle) await schreibeInDatei();
+    else {
+      hatUngespeicherteAenderungen = false;
+      updateDirtyIndicator();
+    }
+  }, 1200);
+}
+
+function setupAutoSave() {
+  document.addEventListener('input', autoSave);
+  document.addEventListener('change', autoSave);
+  // Alle 60 Sekunden Notfall-Speicherung
+  setInterval(async () => {
+    if (hatUngespeicherteAenderungen && berichtStatus !== 'abgeschlossen') {
+      lsSet(SK+'form', JSON.stringify(sammleAlles()));
+      if (fileHandle) await schreibeInDatei();
+    }
+  }, 60000);
+  // Warnung bei Seitenverlassen
+  window.addEventListener('beforeunload', e => {
+    if (hatUngespeicherteAenderungen) {
+      e.preventDefault();
+      e.returnValue = 'Ungespeicherte Änderungen vorhanden.';
+    }
+  });
+}
+
+function toast(msg, dauer=2200) {
+  const t = document.getElementById('toast');
+  t.textContent = msg; t.classList.add('show');
+  setTimeout(() => t.classList.remove('show'), dauer);
+}
+
+// ═══════════════════════════════════════════════════
+// UI
+// ═══════════════════════════════════════════════════
+function tog(kopf) {
+  kopf.classList.toggle('zu');
+  kopf.nextElementSibling.classList.toggle('v');
+}
+function alleAuf() {
+  document.querySelectorAll('.karte-kopf').forEach(k => {
+    k.classList.remove('zu');
+    k.nextElementSibling.classList.remove('v');
+  });
+}
+function drucken() { alleAuf(); setTimeout(() => window.print(), 400); }
+
+function navHighlight() {
+  const links = document.querySelectorAll('#nav a');
+  document.getElementById('main').addEventListener('scroll', () => {
+    let akt = null;
+    links.forEach(a => {
+      const t = document.querySelector(a.getAttribute('href'));
+      if (t && t.getBoundingClientRect().top <= 80) akt = a;
+    });
+    links.forEach(a => a.classList.remove('akt'));
+    if (akt) akt.classList.add('akt');
+  }, { passive: true });
+}
+
+// ═══════════════════════════════════════════════════
+// DOCX EXPORT (python-docx via Python-App)
+// ═══════════════════════════════════════════════════
+function exportieren() {
+  // Alle Textinhalte als JSON in eine Datei schreiben,
+  // dann die Python-App aufrufen
+  const d = sammleAlles();
+  // Prosa-Text aus jedem Kapitel extrahieren
+  d._prosa = {};
+  document.querySelectorAll('.karte').forEach(karte => {
+    const id = karte.id;
+    const prosa = karte.querySelector('.prosa');
+    if (prosa) {
+      d._prosa[id] = prosa.innerText;
+    }
+  });
+  const json = JSON.stringify(d, null, 2);
+  const blob = new Blob([json], {type:'application/json'});
+  const a = document.createElement('a');
+  a.href = URL.createObjectURL(blob);
+  a.download = 'auditbericht_daten.json';
+  a.click();
+
+  // Danach: Hinweis anzeigen
+  setTimeout(() => {
+    alert('Die Datei "auditbericht_daten.json" wurde gespeichert.\n\n' +
+          'Für das Word-Dokument starten Sie bitte:\n' +
+          '"Auditbericht starten.command"\n\n' +
+          'Oder: Nutzen Sie Drucken → Als PDF speichern.');
+  }, 500);
+}
+
+</script>
+</body>
+</html>
